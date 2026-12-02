@@ -61,7 +61,7 @@ backend/
   src/main/java/com/example/expenseapproval/
     ExpenseApprovalApplication.java
     controller/  service/  repository/  model/  dto/  exception/  config/
-  src/main/resources/application.properties, application-example.properties
+  src/main/resources/application.properties
   src/test/java/com/example/expenseapproval/
 frontend/
   package.json, package-lock.json, vite.config.js, index.html
@@ -142,7 +142,7 @@ spring.jpa.hibernate.ddl-auto=update
 spring.jpa.show-sql=false
 ```
 
-If MySQL uses a different port or database, set `DB_URL`, e.g. `export DB_URL='jdbc:mysql://localhost:3307/expense_approval_lab'`. Environment variables are read by Spring; `.env` files are **not loaded automatically**. Do not commit a personal database password. `application-example.properties` is a reference, not an additional hidden setup step.
+If MySQL uses a different port or database, set `DB_URL`, e.g. `export DB_URL='jdbc:mysql://localhost:3307/expense_approval_lab'`. Environment variables are read by Spring; `.env` files are **not loaded automatically**. Do not commit a personal database password.
 
 On Windows use `mvnw.cmd spring-boot:run` and set environment variables in your terminal (PowerShell: `$env:DB_PASSWORD='YOUR_LOCAL_MYSQL_PASSWORD'`).
 

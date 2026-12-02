@@ -4,7 +4,10 @@ export async function api(path, options = {}) {
     response = await fetch(`/api${path}`, {
       credentials: 'include',
       ...options,
-      headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
+      headers: {
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...options.headers,
+      },
     });
   } catch {
     throw new Error('Cannot reach the server. Check that the backend is running.');

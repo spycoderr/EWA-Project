@@ -60,7 +60,16 @@ backend/
   pom.xml, mvnw, mvnw.cmd, .mvn/wrapper/
   src/main/java/com/example/expenseapproval/
     ExpenseApprovalApplication.java
-    controller/  service/  repository/  model/  dto/  exception/  config/
+    database/model/       # Table mappings and enums
+    database/repository/  # Database queries
+    database/setup/       # Missing demo accounts and company rules
+    login/                # Login, logout and session checks
+    login/dto/            # Login input and safe user response
+    security/             # Shared BCrypt password encoder
+    website/controller/   # Expense and rule HTTP endpoints
+    website/dto/          # API input validation and response fields
+    website/exception/    # JSON error responses
+    workflow/             # Expense approvals and company threshold logic
   src/main/resources/application.properties
   src/test/java/com/example/expenseapproval/
 frontend/
@@ -68,8 +77,10 @@ frontend/
   src/App.jsx, api.js, format.js, main.jsx, styles.css
   src/components/  src/pages/
 docs/
-  PROGRESS.md  TEST_CASES.md  VIVA_GUIDE.md
+  CODE_WALKTHROUGH.md  TEST_CASES.md  VIVA_GUIDE.md  PROGRESS.md
 ```
+
+For a file-by-file explanation and study order, read [the code walkthrough](docs/CODE_WALKTHROUGH.md).
 
 ## Database: exactly five tables
 
@@ -226,11 +237,11 @@ Company separation uses simple `company_id` queries in one database; it is not a
 
 ## Study these files first
 
-1. `model/Role.java`, `RequestStatus.java` and `ExpenseRequest.java`: Java fields, enums and table relationships.
-2. `service/ExpenseService.java`: creation, threshold comparison, visibility and approve/reject logic.
-3. `controller/ExpenseController.java` and `dto/CreateExpenseRequestDto.java`: REST mapping and validation.
-4. `repository/ExpenseRequestRepository.java`: company/user queries and the review row lock.
-5. `service/AuthService.java`, `controller/AuthController.java` and `config/DemoDataSeeder.java`: BCrypt, session login and idempotent seed data.
-6. `service/RuleService.java` and the focused tests: saved configuration and boundary cases.
+1. `database/model/Role.java`, `RequestStatus.java` and `ExpenseRequest.java`: Java fields, enums and table relationships.
+2. `workflow/ExpenseService.java`: creation, threshold comparison, visibility and approve/reject logic.
+3. `website/controller/ExpenseController.java` and `website/dto/CreateExpenseRequestDto.java`: REST mapping and validation.
+4. `database/repository/ExpenseRequestRepository.java`: company/user queries and the review row lock.
+5. `login/AuthService.java`, `login/AuthController.java` and `database/setup/DemoDataSeeder.java`: BCrypt, session login and idempotent seed data.
+6. `workflow/RuleService.java` and the focused tests: saved configuration and boundary cases.
 
 Java paths above are relative to `backend/src/main/java/com/example/expenseapproval/`.

@@ -94,3 +94,13 @@ JAVA_HOME="$PWD/../.tools/jdk21/Contents/Home" \
 MAVEN_USER_HOME="$PWD/../.tools/maven" \
 ./mvnw -B -ntp "-Dmaven.repo.local=$PWD/../.tools/m2" test
 ```
+
+## Java package cleanup verification — 2 December 2026
+
+- PASS: clean compilation after moving Java source into database, login, security, website and workflow packages.
+- PASS: final JUnit/Mockito run: 52 tests, zero failures, errors or skips.
+- PASS: frontend production build.
+- PASS: restarted Spring Boot with the separate PasswordConfig bean; MySQL entity/repository scanning succeeded.
+- PASS: all eight Alpha/Beta demo accounts could log in, read the current session and fetch visible requests.
+- PASS: each Employee read only their own requests; each Admin read their own company's rule.
+- Existing expense records were retained. These startup checks did not submit expenses or change thresholds.

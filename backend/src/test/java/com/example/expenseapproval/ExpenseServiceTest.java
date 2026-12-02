@@ -1,14 +1,26 @@
 package com.example.expenseapproval;
 
-import com.example.expenseapproval.dto.*;
-import com.example.expenseapproval.exception.ApiException;
-import com.example.expenseapproval.model.*;
-import com.example.expenseapproval.repository.*;
-import com.example.expenseapproval.service.ExpenseService;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Optional;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import com.example.expenseapproval.database.model.AppUser;
+import com.example.expenseapproval.database.model.ApprovalAction;
+import com.example.expenseapproval.database.model.ApprovalActionType;
+import com.example.expenseapproval.database.model.ApprovalRule;
+import com.example.expenseapproval.database.model.Company;
+import com.example.expenseapproval.database.model.ExpenseRequest;
+import com.example.expenseapproval.database.model.RequestStatus;
+import com.example.expenseapproval.database.model.Role;
+import com.example.expenseapproval.database.repository.ApprovalActionRepository;
+import com.example.expenseapproval.database.repository.ApprovalRuleRepository;
+import com.example.expenseapproval.database.repository.ExpenseRequestRepository;
+import com.example.expenseapproval.website.dto.CreateExpenseRequestDto;
+import com.example.expenseapproval.website.dto.ExpenseResponseDto;
+import com.example.expenseapproval.website.dto.HistoryResponseDto;
+import com.example.expenseapproval.website.exception.ApiException;
+import com.example.expenseapproval.workflow.ExpenseService;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,9 +30,11 @@ import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 
 @ExtendWith(MockitoExtension.class)
 class ExpenseServiceTest {
@@ -51,19 +65,30 @@ class ExpenseServiceTest {
 
     private ExpenseRequest pending(boolean financeRequired, RequestStatus status) {
         LocalDateTime now = LocalDateTime.now();
-        ExpenseRequest request = new ExpenseRequest(alpha, employee, "Travel", "Visit",
-                new BigDecimal(financeRequired ? "8000.00" : "3000.00"), status, financeRequired, now, now);
+        ExpenseRequest request =
+                new ExpenseRequest(
+                        alpha,
+                        employee,
+                        "Travel",
+                        "Visit",
+                        new BigDecimal(financeRequired ? "8000.00" : "3000.00"),
+                        status,
+                        financeRequired,
+                        now,
+                        now);
         ReflectionTestUtils.setField(request, "id", 100L);
         return request;
     }
 
     private void prepareCreate(ApprovalRule rule) {
         when(rules.findByCompanyId(1L)).thenReturn(Optional.of(rule));
-        when(requests.save(any(ExpenseRequest.class))).thenAnswer(call -> {
-            ExpenseRequest request = call.getArgument(0);
-            ReflectionTestUtils.setField(request, "id", 100L);
-            return request;
-        });
+        when(requests.save(any(ExpenseRequest.class)))
+                .thenAnswer(
+                        call -> {
+                            ExpenseRequest request = call.getArgument(0);
+                            ReflectionTestUtils.setField(request, "id", 100L);
+                            return request;
+                        });
     }
 
     private void assertError(HttpStatus status, org.junit.jupiter.api.function.Executable work) {
@@ -72,9 +97,13 @@ class ExpenseServiceTest {
 
     @ParameterizedTest
     @CsvSource({"3000.00,false", "5000.00,false", "8000.00,true"})
-    void creationSnapshotsThresholdAndWritesSubmittedHistory(String amount, boolean expectedFinance) {
+    void creationSnapshotsThresholdAndWritesSubmittedHistory(
+            String amount, boolean expectedFinance) {
         prepareCreate(new ApprovalRule(alpha, new BigDecimal("5000")));
-        var result = service.createRequest(employee, new CreateExpenseRequestDto(" Travel ", " Visit ", new BigDecimal(amount)));
+        var result =
+                service.createRequest(
+                        employee,
+                        new CreateExpenseRequestDto(" Travel ", " Visit ", new BigDecimal(amount)));
         assertEquals(expectedFinance, result.requiresFinance());
         assertEquals(RequestStatus.PENDING_MANAGER, result.status());
         assertEquals("Travel", result.title());
@@ -99,7 +128,8 @@ class ExpenseServiceTest {
 
     @Test
     void financeFinalizesAndRecordsActor() {
-        when(requests.findForReview(100L, 1L)).thenReturn(Optional.of(pending(true, RequestStatus.PENDING_FINANCE)));
+        when(requests.findForReview(100L, 1L))
+                .thenReturn(Optional.of(pending(true, RequestStatus.PENDING_FINANCE)));
         assertEquals(RequestStatus.APPROVED, service.approve(finance, 100L, null).status());
         ArgumentCaptor<ApprovalAction> saved = ArgumentCaptor.forClass(ApprovalAction.class);
         verify(actions).save(saved.capture());
@@ -109,10 +139,15 @@ class ExpenseServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"MANAGER,PENDING_MANAGER,MANAGER_REJECTED", "FINANCE,PENDING_FINANCE,FINANCE_REJECTED"})
+    @CsvSource({
+        "MANAGER,PENDING_MANAGER,MANAGER_REJECTED",
+        "FINANCE,PENDING_FINANCE,FINANCE_REJECTED"
+    })
     void eitherCorrectReviewerCanReject(Role role, RequestStatus stage, ApprovalActionType action) {
         when(requests.findForReview(100L, 1L)).thenReturn(Optional.of(pending(true, stage)));
-        assertEquals(RequestStatus.REJECTED, service.reject(user(role, 14L), 100L, " Explain expense ").status());
+        assertEquals(
+                RequestStatus.REJECTED,
+                service.reject(user(role, 14L), 100L, " Explain expense ").status());
         ArgumentCaptor<ApprovalAction> saved = ArgumentCaptor.forClass(ApprovalAction.class);
         verify(actions).save(saved.capture());
         assertEquals(action, saved.getValue().getAction());
@@ -128,7 +163,9 @@ class ExpenseServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"EMPLOYEE", "ADMIN"})
+    @EnumSource(
+            value = Role.class,
+            names = {"EMPLOYEE", "ADMIN"})
     void nonReviewersCannotApproveOrReject(Role role) {
         var user = user(role, 15L);
         assertError(HttpStatus.FORBIDDEN, () -> service.approve(user, 100L, ""));
@@ -147,7 +184,9 @@ class ExpenseServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = RequestStatus.class, names = {"APPROVED", "REJECTED"})
+    @EnumSource(
+            value = RequestStatus.class,
+            names = {"APPROVED", "REJECTED"})
     void terminalRequestCannotBeChanged(RequestStatus status) {
         when(requests.findForReview(100L, 1L)).thenReturn(Optional.of(pending(true, status)));
         assertError(HttpStatus.CONFLICT, () -> service.approve(manager, 100L, ""));
@@ -169,7 +208,8 @@ class ExpenseServiceTest {
     @Test
     void employeeCannotReadAnotherEmployeesDetailOrHistory() {
         var anotherEmployee = user(Role.EMPLOYEE, 99L);
-        when(requests.findByIdAndCompanyId(100L, 1L)).thenReturn(Optional.of(pending(false, RequestStatus.PENDING_MANAGER)));
+        when(requests.findByIdAndCompanyId(100L, 1L))
+                .thenReturn(Optional.of(pending(false, RequestStatus.PENDING_MANAGER)));
         assertError(HttpStatus.NOT_FOUND, () -> service.getRequest(anotherEmployee, 100L));
         assertError(HttpStatus.NOT_FOUND, () -> service.getHistory(anotherEmployee, 100L));
         verifyNoInteractions(actions);
@@ -177,7 +217,8 @@ class ExpenseServiceTest {
 
     @Test
     void employeeListUsesBothCompanyAndSubmitter() {
-        when(requests.findByCompanyIdAndCreatedByIdOrderByCreatedAtDescIdDesc(1L, 11L)).thenReturn(List.of());
+        when(requests.findByCompanyIdAndCreatedByIdOrderByCreatedAtDescIdDesc(1L, 11L))
+                .thenReturn(List.of());
         assertTrue(service.listVisibleRequests(employee).isEmpty());
         verify(requests, never()).findByCompanyIdOrderByCreatedAtDescIdDesc(anyLong());
     }
@@ -187,7 +228,8 @@ class ExpenseServiceTest {
         ExpenseRequest newest = pending(true, RequestStatus.PENDING_FINANCE);
         ExpenseRequest older = pending(false, RequestStatus.APPROVED);
         ReflectionTestUtils.setField(older, "id", 99L);
-        when(requests.findByCompanyIdOrderByCreatedAtDescIdDesc(1L)).thenReturn(List.of(newest, older));
+        when(requests.findByCompanyIdOrderByCreatedAtDescIdDesc(1L))
+                .thenReturn(List.of(newest, older));
 
         List<ExpenseResponseDto> result = service.listVisibleRequests(manager);
 
@@ -204,9 +246,21 @@ class ExpenseServiceTest {
         LocalDateTime submittedAt = LocalDateTime.of(2026, 11, 24, 10, 0);
         LocalDateTime approvedAt = submittedAt.plusMinutes(5);
         when(requests.findByIdAndCompanyId(100L, 1L)).thenReturn(Optional.of(request));
-        when(actions.findByRequestIdOrderByActedAtAscIdAsc(100L)).thenReturn(List.of(
-                new ApprovalAction(request, employee, ApprovalActionType.SUBMITTED, "", submittedAt),
-                new ApprovalAction(request, manager, ApprovalActionType.MANAGER_APPROVED, "Checked", approvedAt)));
+        when(actions.findByRequestIdOrderByActedAtAscIdAsc(100L))
+                .thenReturn(
+                        List.of(
+                                new ApprovalAction(
+                                        request,
+                                        employee,
+                                        ApprovalActionType.SUBMITTED,
+                                        "",
+                                        submittedAt),
+                                new ApprovalAction(
+                                        request,
+                                        manager,
+                                        ApprovalActionType.MANAGER_APPROVED,
+                                        "Checked",
+                                        approvedAt)));
 
         List<HistoryResponseDto> result = service.getHistory(employee, 100L);
 
@@ -231,10 +285,16 @@ class ExpenseServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"MANAGER", "FINANCE", "ADMIN"})
+    @EnumSource(
+            value = Role.class,
+            names = {"MANAGER", "FINANCE", "ADMIN"})
     void onlyEmployeeCanCreate(Role role) {
-        assertError(HttpStatus.FORBIDDEN, () -> service.createRequest(user(role, 20L),
-                new CreateExpenseRequestDto("Travel", "", new BigDecimal("100"))));
+        assertError(
+                HttpStatus.FORBIDDEN,
+                () ->
+                        service.createRequest(
+                                user(role, 20L),
+                                new CreateExpenseRequestDto("Travel", "", new BigDecimal("100"))));
         verifyNoInteractions(requests, rules, actions);
     }
 }

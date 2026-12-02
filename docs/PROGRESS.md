@@ -147,3 +147,12 @@ The backend run used the same environment with `DB_URL=jdbc:mysql://localhost:33
 - PASS cold restart: stopped this project's DB/backend and used the helper to restart; all seven requests/history persisted and 2 companies/8 users/2 rules were retained.
 - PASS laptop visual check at 1366×900 (Login and approved request/history), invalid-login message and successful login; saved `docs/screenshots/approved-desktop.png`. Reset the viewport afterward. This closes the earlier laptop-width inspection gap. Windows and production deployment remain outside this verification.
 - The UML diagrams and report layout are for the subsequent report-writing step; no additional Java functionality is required to describe the current system truthfully.
+
+## Source organization — 2 December 2026
+
+Java files now use consistent four-space formatting, expanded methods and short responsibility comments.
+Database mappings/queries are in `database/`, authentication in `login/`, the BCrypt bean in
+`security/`, API endpoints/DTOs/errors in `website/`, and approval logic in `workflow/`.
+The entry point only starts Spring Boot. Tests and current source references were updated.
+See `CODE_WALKTHROUGH.md` for the file map. Final tests: 52 passed; frontend build and
+live login/session/read checks for eight demo accounts passed. API URLs and table names are unchanged.
